@@ -1,6 +1,6 @@
 // ===========================================================================
-// 🔮 Fusão e Otimizador de Relíquias Inteligente (Relic Fusion Optimizer) — OND BR143
-// Versão: 1.0.0 (Edição Oficial TW Toolkit)
+// 🔮 Fusão e Otimizador de Relíquias + Desequipador em Massa (Relic Fusion Optimizer & Mass Unequipper) — OND BR143
+// Versão: 1.1.0 (Edição Oficial TW Toolkit)
 // Desenvolvido por: Azuelos (@jhonatanazuelosoficial)
 // Uso na Barra de Acesso Rápido do Tribal Wars:
 // javascript:$.getScript("https://cdn.jsdelivr.net/gh/Azuelos/tw-toolkit@main/RelicFusionPTBR.js");void(0);
@@ -23,7 +23,7 @@
     }
 
     const SCRIPT_NAME = 'Fusão de Relíquias Inteligente';
-    const SCRIPT_VERSION = 'v1.0.0';
+    const SCRIPT_VERSION = 'v1.1.0';
     const STORAGE_KEY = 'ond_tw_relic_fusion_prefs';
 
     // Qualidades suportadas e ordem de evolução
@@ -78,15 +78,19 @@
         relics: [],
         materials: [],
         plannedFusions: [],
+        equippedList: [], // Lista de relíquias equipadas com estado de seleção para desequipar
+        playerVillages: {}, // Cache de { [villageId]: { id, name, coord } }
         isRunning: false,
         shouldCancel: false,
-        activeTab: 'fusion', // 'fusion' | 'inventory' | 'log'
+        activeTab: 'fusion', // 'fusion' | 'unequip' | 'inventory' | 'log'
         stats: {
             total: 0,
             free: 0,
             equipped: 0,
             fusedSuccess: 0,
-            fusedErrors: 0
+            fusedErrors: 0,
+            unequippedSuccess: 0,
+            unequippedErrors: 0
         }
     };
 
@@ -700,6 +704,130 @@
     color: #94a3b8 !important;
     font-size: 13px !important;
 }
+
+/* Estilos da Aba de Desequipar em Massa & Seletor de Manter */
+.tw-relic-banner-help {
+    background: rgba(14, 165, 233, 0.12) !important;
+    border: 1px solid rgba(56, 189, 248, 0.35) !important;
+    border-radius: 10px !important;
+    padding: 12px 16px !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 14px !important;
+    font-size: 13px !important;
+    line-height: 1.5 !important;
+    color: #e0f2fe !important;
+}
+
+.tw-relic-input {
+    background: rgba(15, 23, 42, 0.8) !important;
+    border: 1px solid rgba(255, 255, 255, 0.15) !important;
+    color: #f1f5f9 !important;
+    padding: 6px 10px !important;
+    border-radius: 6px !important;
+    font-size: 12px !important;
+    outline: none !important;
+    transition: all 0.15s ease !important;
+}
+.tw-relic-input:focus {
+    border-color: #38bdf8 !important;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2) !important;
+}
+
+.tw-relic-card-unequip {
+    position: relative !important;
+    transition: all 0.2s ease !important;
+}
+
+.tw-relic-card-unequip.to-unequip {
+    border-color: rgba(239, 68, 68, 0.7) !important;
+    box-shadow: 0 0 14px rgba(239, 68, 68, 0.2) !important;
+}
+
+.tw-relic-card-unequip.keep {
+    border-color: rgba(34, 197, 94, 0.6) !important;
+    background: rgba(15, 23, 42, 0.45) !important;
+    opacity: 0.88 !important;
+}
+
+.tw-relic-keep-toggle-btn {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 8px !important;
+    width: 100% !important;
+    padding: 8px 12px !important;
+    border-radius: 8px !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    cursor: pointer !important;
+    transition: all 0.18s ease !important;
+    user-select: none !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.5px !important;
+}
+
+.tw-relic-keep-toggle-btn.state-unequip {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.35) 0%, rgba(185, 28, 28, 0.55) 100%) !important;
+    border: 1px solid #ef4444 !important;
+    color: #fecaca !important;
+}
+
+.tw-relic-keep-toggle-btn.state-unequip:hover {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.55) 0%, rgba(185, 28, 28, 0.75) 100%) !important;
+    color: #ffffff !important;
+}
+
+.tw-relic-keep-toggle-btn.state-keep {
+    background: linear-gradient(135deg, rgba(34, 197, 94, 0.22) 0%, rgba(21, 128, 61, 0.45) 100%) !important;
+    border: 1px solid #22c55e !important;
+    color: #bbf7d0 !important;
+}
+
+.tw-relic-keep-toggle-btn.state-keep:hover {
+    background: linear-gradient(135deg, rgba(34, 197, 94, 0.38) 0%, rgba(21, 128, 61, 0.65) 100%) !important;
+    color: #ffffff !important;
+}
+
+.tw-relic-village-pill {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    background: rgba(2, 132, 199, 0.25) !important;
+    border: 1px solid rgba(56, 189, 248, 0.4) !important;
+    color: #7dd3fc !important;
+    padding: 3px 8px !important;
+    border-radius: 6px !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    text-decoration: none !important;
+}
+
+.tw-relic-cooldown-badge {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    padding: 2px 7px !important;
+    border-radius: 5px !important;
+    font-size: 10px !important;
+    font-weight: 700 !important;
+}
+
+.tw-relic-cooldown-badge.ready {
+    background: rgba(34, 197, 94, 0.2) !important;
+    border: 1px solid rgba(34, 197, 94, 0.4) !important;
+    color: #4ade80 !important;
+}
+
+.tw-relic-cooldown-badge.waiting {
+    background: rgba(245, 158, 11, 0.2) !important;
+    border: 1px solid rgba(245, 158, 11, 0.4) !important;
+    color: #fbbf24 !important;
+}
+
+.tw-relic-progress-bar.danger {
+    background: linear-gradient(90deg, #ef4444 0%, #f59e0b 100%) !important;
+}
 </style>
 `;
 
@@ -728,6 +856,10 @@ ${fusionStyles}
         <button class="tw-relic-tab-btn active" data-tab="fusion">
             <span>⚡ Painel de Fusão</span>
             <span class="tab-count" id="twTabCountFusion">0</span>
+        </button>
+        <button class="tw-relic-tab-btn" data-tab="unequip">
+            <span>🛡️ Desequipar em Massa</span>
+            <span class="tab-count" id="twTabCountUnequip">0</span>
         </button>
         <button class="tw-relic-tab-btn" data-tab="inventory">
             <span>🎒 Meu Inventário</span>
@@ -876,6 +1008,89 @@ ${fusionStyles}
             </div>
         </div>
 
+
+        <!-- ABA: DESEQUIPAR EM MASSA DE ALDEIAS -->
+        <div id="twTabPaneUnequip" style="display: none; flex-direction: column; gap: 14px;">
+            <!-- Banner Explicativo -->
+            <div class="tw-relic-banner-help">
+                <div style="font-size: 20px;">💡</div>
+                <div>
+                    <strong>Seletor de Relíquias para Manter:</strong> Por padrão, todas as relíquias equipadas em aldeias são marcadas para serem desequipadas.<br>
+                    <span style="color: #38bdf8; font-weight: 700;">Clique no botão de qualquer relíquia</span> para <strong>MANTER NA ALDEIA</strong> (ela ficará protegida e verde). As relíquias marcadas como <strong>DESEQUIPAR</strong> serão removidas em lote para voltarem livres ao seu inventário e liberarem para fusão.
+                </div>
+            </div>
+
+            <!-- Painel de Filtros e Seleção Rápida -->
+            <div class="tw-relic-config-box">
+                <div class="tw-relic-config-row" style="flex-wrap: wrap; gap: 10px;">
+                    <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                        <label style="font-size: 12px; color: #94a3b8;">Qualidade:</label>
+                        <select class="tw-relic-select" id="twUnequipFilterQuality">
+                            <option value="all">Todas as Qualidades</option>
+                            <option value="shoddy">Má Qualidade (0★)</option>
+                            <option value="polished">Resistente (1★)</option>
+                            <option value="refined">Aprimorado (2★)</option>
+                            <option value="superior">Superior (3★)</option>
+                            <option value="renowned">Reconhecido (4★)</option>
+                        </select>
+
+                        <label style="font-size: 12px; color: #94a3b8; margin-left: 6px;">Status:</label>
+                        <select class="tw-relic-select" id="twUnequipFilterStatus">
+                            <option value="all">Todas as Relíquias</option>
+                            <option value="ready" selected>Prontas para Desequipar (Sem Cooldown)</option>
+                            <option value="cooldown">Em Cooldown / Bloqueadas</option>
+                        </select>
+
+                        <input type="text" class="tw-relic-input" id="twUnequipSearch" placeholder="Buscar por relíquia ou aldeia..." style="margin-left: 6px; width: 220px;">
+                    </div>
+
+                    <div style="margin-left: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                        <button class="tw-relic-btn tw-relic-btn-secondary" id="twBtnUnequipSelectAll" style="font-size: 11px; padding: 6px 10px;" title="Marca todas as relíquias exibidas para desequipar">
+                            <span>☑️ Desequipar Todas</span>
+                        </button>
+                        <button class="tw-relic-btn tw-relic-btn-secondary" id="twBtnUnequipDeselectAll" style="font-size: 11px; padding: 6px 10px;" title="Desmarca todas (mantém todas equipadas)">
+                            <span>☐ Manter Todas</span>
+                        </button>
+                        <button class="tw-relic-btn tw-relic-btn-secondary" id="twBtnUnequipKeepFavs" style="font-size: 11px; padding: 6px 10px;" title="Desmarca automaticamente relíquias marcadas como Favoritas">
+                            <span>⭐ Manter Favoritas</span>
+                        </button>
+                        <button class="tw-relic-btn tw-relic-btn-secondary" id="twBtnUnequipKeepHigh" style="font-size: 11px; padding: 6px 10px;" title="Desmarca automaticamente relíquias Superiores e Reconhecidas">
+                            <span>👑 Manter 3★ e 4★</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botões de Ação do Painel de Desequipar -->
+            <div class="tw-relic-actions">
+                <button class="tw-relic-btn tw-relic-btn-danger" id="twBtnStartUnequip" disabled>
+                    <span>🛡️ Desequipar Relíquias Selecionadas (0)</span>
+                </button>
+                <button class="tw-relic-btn tw-relic-btn-danger" id="twBtnStopUnequip" style="display: none;">
+                    <span>⏹️ Interromper Desequipamento</span>
+                </button>
+                <div style="margin-left: auto; font-size: 12px; color: #94a3b8; display: flex; align-items: center; gap: 12px;">
+                    <span id="twUnequipSelectedCountText">0 selecionadas para desequipar</span>
+                </div>
+            </div>
+
+            <!-- Barra de Progresso de Desequipamento -->
+            <div class="tw-relic-progress-container" id="twProgressContainerUnequip" style="display: none;">
+                <div class="tw-relic-progress-info">
+                    <span id="twProgressStatusUnequip">Desequipando relíquias das aldeias...</span>
+                    <span id="twProgressCountUnequip">0 / 0 (0%)</span>
+                </div>
+                <div class="tw-relic-progress-track">
+                    <div class="tw-relic-progress-bar danger" id="twProgressBarUnequip"></div>
+                </div>
+            </div>
+
+            <!-- Grid de Relíquias Equipadas -->
+            <div class="tw-relic-inventory-grid" id="twUnequipGrid">
+                <!-- Cards renderizados dinamicamente -->
+            </div>
+        </div>
+
         <!-- ABA 2: MEU INVENTÁRIO COM AÇÕES RÁPIDAS -->
         <div id="twTabPaneInventory" style="display: none; flex-direction: column; gap: 14px;">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
@@ -950,6 +1165,7 @@ ${fusionStyles}
         if (window.RelicSystem && window.RelicSystem.Inventory && Array.isArray(window.RelicSystem.Inventory.all_relics) && window.RelicSystem.Inventory.all_relics.length > 0) {
             appState.relics = window.RelicSystem.Inventory.all_relics;
             appState.materials = window.RelicSystem.Inventory.materials || [];
+            await loadVillagesMap();
             updateStatsAndViews();
             addLog(`✅ Carregadas ${appState.relics.length} relíquias diretamente da página da Tesouraria!`, 'ok');
             return;
@@ -1002,6 +1218,7 @@ ${fusionStyles}
             const relics = JSON.parse(jsonStr);
 
             appState.relics = relics;
+            await loadVillagesMap();
             updateStatsAndViews();
             addLog(`✅ Sucesso! Carregadas ${relics.length} relíquias via consulta em segundo plano!`, 'ok');
 
@@ -1018,6 +1235,60 @@ ${fusionStyles}
     }
 
     // ===========================================================================
+    // CAPTURA E RESOLUÇÃO DE NOMES DE ALDEIAS
+    // ===========================================================================
+    async function loadVillagesMap() {
+        if (window.game_data) {
+            if (window.game_data.village) {
+                appState.playerVillages[window.game_data.village.id] = {
+                    id: window.game_data.village.id,
+                    name: window.game_data.village.name || 'Aldeia Atual',
+                    coord: window.game_data.village.coord || ''
+                };
+            }
+            if (window.game_data.villages && typeof window.game_data.villages === 'object') {
+                for (const [vId, vObj] of Object.entries(window.game_data.villages)) {
+                    appState.playerVillages[vId] = {
+                        id: vId,
+                        name: vObj.name || `Aldeia (${vObj.coord || ''})`,
+                        coord: vObj.coord || ''
+                    };
+                }
+            }
+        }
+
+        // Tenta extrair da página atual do DOM se houver elementos de aldeia
+        if (window.jQuery) {
+            window.jQuery('.quickedit-vn, a.village_anchor').each(function () {
+                const $el = window.jQuery(this);
+                const href = $el.attr('href') || '';
+                const vId = $el.attr('data-id') || (href.match(/village=(\d+)/) || [])[1];
+                const text = $el.text().trim();
+                if (vId && text) {
+                    const coordMatch = text.match(/\b\d{1,3}\|\d{1,3}\b/);
+                    appState.playerVillages[vId] = {
+                        id: vId,
+                        name: text,
+                        coord: coordMatch ? coordMatch[0] : ''
+                    };
+                }
+            });
+        }
+    }
+
+    function getVillageDisplayName(villageId) {
+        if (!villageId) return 'Sem Aldeia';
+        if (appState.playerVillages[villageId]) {
+            const v = appState.playerVillages[villageId];
+            return v.coord ? `${v.name} (${v.coord})` : v.name;
+        }
+        if (window.game_data && window.game_data.village && String(window.game_data.village.id) === String(villageId)) {
+            return `${window.game_data.village.name} (${window.game_data.village.coord || ''})`;
+        }
+        return `Aldeia #${villageId}`;
+    }
+
+    // ===========================================================================
     // CÁLCULO E ATUALIZAÇÃO DE ESTATÍSTICAS
     // ===========================================================================
     function updateStatsAndViews() {
@@ -1025,6 +1296,23 @@ ${fusionStyles}
         const free = appState.relics.filter(r => !r.village_id && !r.trade_offer_id && !r.inactive_until);
         const equipped = appState.relics.filter(r => r.village_id || r.trade_offer_id || r.inactive_until);
         const junk = free.filter(r => r.mark === 'junk');
+
+        // Mapeia relíquias equipadas em aldeias preservando o estado de seleção anterior
+        const equippedInVillages = appState.relics.filter(r => !!r.village_id);
+        const existingSelectionMap = new Map();
+        appState.equippedList.forEach(item => {
+            existingSelectionMap.set(item.id, item.selected);
+        });
+
+        appState.equippedList = equippedInVillages.map(r => {
+            const prevSelected = existingSelectionMap.has(r.id) ? existingSelectionMap.get(r.id) : true;
+            return {
+                id: r.id,
+                relic: r,
+                selected: prevSelected,
+                done: false
+            };
+        });
 
         appState.stats.total = total;
         appState.stats.free = free.length;
@@ -1036,7 +1324,12 @@ ${fusionStyles}
         document.getElementById('twStatJunk').textContent = junk.length;
         document.getElementById('twTabCountInventory').textContent = total;
 
+        const countUnequipEl = document.getElementById('twTabCountUnequip');
+        if (countUnequipEl) countUnequipEl.textContent = appState.equippedList.length;
+
         renderInventoryTab();
+        renderUnequipTab();
+        updateUnequipButtonCount();
         calculateFusions();
     }
 
@@ -1375,6 +1668,300 @@ ${fusionStyles}
     }
 
     // ===========================================================================
+    // ABA: DESEQUIPAR EM MASSA & SELETOR DE MANTER (KEEP SELECTOR)
+    // ===========================================================================
+    function renderUnequipTab() {
+        const grid = document.getElementById('twUnequipGrid');
+        if (!grid) return;
+
+        const filterQ = document.getElementById('twUnequipFilterQuality') ? document.getElementById('twUnequipFilterQuality').value : 'all';
+        const filterS = document.getElementById('twUnequipFilterStatus') ? document.getElementById('twUnequipFilterStatus').value : 'ready';
+        const searchVal = document.getElementById('twUnequipSearch') ? document.getElementById('twUnequipSearch').value.trim().toLowerCase() : '';
+
+        let list = appState.equippedList.slice();
+
+        if (filterQ !== 'all') {
+            list = list.filter(item => item.relic.quality === filterQ);
+        }
+
+        if (filterS === 'ready') {
+            list = list.filter(item => !item.relic.remaining_removal_cooldown && !item.relic.inactive_until);
+        } else if (filterS === 'cooldown') {
+            list = list.filter(item => !!item.relic.remaining_removal_cooldown || !!item.relic.inactive_until);
+        }
+
+        if (searchVal) {
+            list = list.filter(item => {
+                const r = item.relic;
+                const vName = getVillageDisplayName(r.village_id).toLowerCase();
+                const rName = (r.name || '').toLowerCase();
+                const rType = (r.type_name || r.type || '').toLowerCase();
+                return rName.includes(searchVal) || vName.includes(searchVal) || String(r.village_id).includes(searchVal);
+            });
+        }
+
+        if (list.length === 0) {
+            grid.innerHTML = `<div class="tw-relic-empty" style="grid-column: 1 / -1;">Nenhuma relíquia equipada encontrada com os filtros selecionados.</div>`;
+            return;
+        }
+
+        let html = '';
+        list.forEach(item => {
+            const r = item.relic;
+            const qColor = QUALITY_COLORS[r.quality] || '#94a3b8';
+            const vName = getVillageDisplayName(r.village_id);
+            const isFav = r.mark === 'favorite';
+            const isJunk = r.mark === 'junk';
+
+            let cooldownBadge = '';
+            if (r.remaining_removal_cooldown) {
+                cooldownBadge = `<span class="tw-relic-cooldown-badge waiting">⏳ Cooldown: ${r.remaining_removal_cooldown}</span>`;
+            } else if (r.inactive_until) {
+                cooldownBadge = `<span class="tw-relic-cooldown-badge waiting">🔒 Inativa</span>`;
+            } else {
+                cooldownBadge = `<span class="tw-relic-cooldown-badge ready">✅ Pronta para Desequipar</span>`;
+            }
+
+            const cardStateClass = item.selected ? 'to-unequip' : 'keep';
+            const btnStateClass = item.selected ? 'state-unequip' : 'state-keep';
+            const btnLabel = item.selected ? '🚨 DESEQUIPAR (Marcada)' : '🛡️ MANTER NA ALDEIA (Protegida)';
+
+            html += `
+            <div class="tw-relic-card tw-relic-card-unequip ${cardStateClass}" style="border-left: 4px solid ${qColor};" id="twUnequipCard_${r.id}">
+                <div class="tw-relic-card-header">
+                    <img class="tw-relic-card-img" style="border-color: ${qColor};" src="${r.image184_path || r.image46_path}" alt="">
+                    <div class="tw-relic-card-info">
+                        <div class="tw-relic-card-name" style="color: ${qColor};" title="${r.name}">${r.name}</div>
+                        <div style="display: flex; align-items: center; gap: 6px; margin-top: 3px; flex-wrap: wrap;">
+                            <span class="tw-relic-village-pill">📍 ${vName}</span>
+                            ${cooldownBadge}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tw-relic-card-stats">
+                    <strong>${r.main_stat ? r.main_stat.name : ''}</strong>
+                    ${r.sub_stats && r.sub_stats.length > 0 ? r.sub_stats.map(s => `<br>• ${s.name}`).join('') : ''}
+                </div>
+
+                <div style="margin-top: 10px; display: flex; flex-direction: column; gap: 6px;">
+                    <button class="tw-relic-keep-toggle-btn ${btnStateClass}" data-id="${r.id}" title="Clique para alternar entre Desequipar ou Manter na aldeia">
+                        <span>${btnLabel}</span>
+                    </button>
+
+                    <div class="tw-relic-card-actions" style="margin-top: 2px;">
+                        <button class="tw-relic-badge-btn tw-relic-badge-junk ${isJunk ? 'active' : ''}" data-action="toggle-junk" data-id="${r.id}">
+                            🗑️ Lixo
+                        </button>
+                        <button class="tw-relic-badge-btn tw-relic-badge-fav ${isFav ? 'active' : ''}" data-action="toggle-fav" data-id="${r.id}">
+                            ⭐ Favorito
+                        </button>
+                        <a href="/game.php?village=${r.village_id}&screen=relic_system" target="_blank" class="tw-relic-btn tw-relic-btn-secondary" style="font-size: 10px; padding: 3px 8px; text-decoration: none; margin-left: auto;">
+                            Tesouraria ↗
+                        </a>
+                    </div>
+                </div>
+            </div>
+            `;
+        });
+
+        grid.innerHTML = html;
+
+        // Listeners para os botões de alternância de manter/desequipar
+        grid.querySelectorAll('.tw-relic-keep-toggle-btn').forEach(btn => {
+            btn.addEventListener('click', function (e) {
+                e.preventDefault();
+                const id = parseInt(this.dataset.id, 10);
+                const item = appState.equippedList.find(x => x.id === id);
+                if (!item) return;
+
+                item.selected = !item.selected;
+                updateUnequipButtonCount();
+
+                // Atualização visual imediata do card
+                const card = document.getElementById(`twUnequipCard_${id}`);
+                if (card) {
+                    card.classList.toggle('to-unequip', item.selected);
+                    card.classList.toggle('keep', !item.selected);
+                }
+                this.className = `tw-relic-keep-toggle-btn ${item.selected ? 'state-unequip' : 'state-keep'}`;
+                this.querySelector('span').textContent = item.selected ? '🚨 DESEQUIPAR (Marcada)' : '🛡️ MANTER NA ALDEIA (Protegida)';
+            });
+        });
+
+        // Listeners para botões de Lixo e Favorito na aba de desequipar
+        grid.querySelectorAll('button[data-action]').forEach(btn => {
+            btn.addEventListener('click', async function (e) {
+                e.preventDefault();
+                const relicId = parseInt(this.dataset.id, 10);
+                const action = this.dataset.action;
+                const relic = appState.relics.find(r => r.id === relicId);
+                if (!relic) return;
+
+                let targetMark = null;
+                if (action === 'toggle-junk') {
+                    targetMark = relic.mark === 'junk' ? null : 'junk';
+                } else if (action === 'toggle-fav') {
+                    targetMark = relic.mark === 'favorite' ? null : 'favorite';
+                }
+
+                await setRelicMark(relicId, targetMark);
+            });
+        });
+    }
+
+    function updateUnequipButtonCount() {
+        const selected = appState.equippedList.filter(x => x.selected && !x.done);
+        const count = selected.length;
+        const btn = document.getElementById('twBtnStartUnequip');
+        const countText = document.getElementById('twUnequipSelectedCountText');
+
+        if (btn) {
+            btn.disabled = (count === 0 || appState.isRunning);
+            btn.querySelector('span').textContent = count > 0 
+                ? `🛡️ Desequipar ${count} Relíquias Selecionadas` 
+                : '🛡️ Nenhuma Marcada para Desequipar (Todas Mantidas)';
+        }
+
+        if (countText) {
+            countText.textContent = `${count} de ${appState.equippedList.length} marcadas para desequipar`;
+        }
+    }
+
+    // Executa a requisição de desequipar uma única relíquia de uma aldeia
+    async function executeSingleUnequip(relic) {
+        return new Promise((resolve) => {
+            const villageId = relic.village_id;
+            if (window.TribalWars && typeof window.TribalWars.post === 'function') {
+                window.TribalWars.post('relic_system', { ajaxaction: 'remove_relic', village: villageId }, {}, function (response) {
+                    if (response && response.relics) {
+                        appState.relics = response.relics;
+                    } else {
+                        relic.village_id = null;
+                    }
+
+                    if (window.RelicSystem && window.RelicSystem.Inventory && typeof window.RelicSystem.Inventory.updateData === 'function') {
+                        try {
+                            if (response && response.relics) {
+                                window.RelicSystem.Inventory.updateData(response.relics, response.village_id, response.can_equip);
+                                window.RelicSystem.Inventory.updateUI();
+                            }
+                        } catch (e) {}
+                    }
+
+                    resolve({ success: true, response });
+                }, function (xhr) {
+                    let errMsg = 'Falha ao desequipar';
+                    try {
+                        if (xhr && xhr.responseJSON && xhr.responseJSON.error) {
+                            errMsg = xhr.responseJSON.error;
+                        } else if (xhr && xhr.responseText) {
+                            const parsed = JSON.parse(xhr.responseText);
+                            if (parsed && parsed.error) errMsg = parsed.error;
+                        }
+                    } catch (e) {}
+                    resolve({ success: false, error: errMsg });
+                });
+            } else {
+                resolve({ success: false, error: 'TribalWars.post indisponível' });
+            }
+        });
+    }
+
+    // Lote de execução de desequipamento em massa com anti-detecção e jitter
+    async function runUnequipBatch() {
+        if (appState.isRunning) return;
+
+        const selected = appState.equippedList.filter(x => x.selected && !x.done);
+        if (selected.length === 0) {
+            if (window.UI && typeof window.UI.InfoMessage === 'function') {
+                window.UI.InfoMessage('Nenhuma relíquia marcada para desequipar!', 2500);
+            }
+            return;
+        }
+
+        const count = selected.length;
+        const msg = `⚠️ ATENÇÃO: Você selecionou ${count} relíquia(s) para desequipar das aldeias.\n\n` +
+                    `As relíquias que você DESMARCOU permanecerão equipadas intactas.\n\n` +
+                    `Deseja iniciar o desequipamento em massa agora?`;
+
+        if (!confirm(msg)) return;
+
+        appState.isRunning = true;
+        appState.shouldCancel = false;
+
+        const startBtn = document.getElementById('twBtnStartUnequip');
+        const stopBtn = document.getElementById('twBtnStopUnequip');
+        const progressContainer = document.getElementById('twProgressContainerUnequip');
+        const progressBar = document.getElementById('twProgressBarUnequip');
+        const progressStatus = document.getElementById('twProgressStatusUnequip');
+        const progressCount = document.getElementById('twProgressCountUnequip');
+
+        startBtn.style.display = 'none';
+        stopBtn.style.display = 'inline-flex';
+        progressContainer.style.display = 'flex';
+
+        addLog(`🚀 Iniciando desequipamento em massa de ${count} relíquias...`, 'warn');
+
+        let successCount = 0;
+        let errorCount = 0;
+
+        for (let i = 0; i < selected.length; i++) {
+            if (appState.shouldCancel) {
+                addLog('⏹️ Desequipamento interrompido pelo usuário.', 'warn');
+                break;
+            }
+
+            const item = selected[i];
+            const relic = item.relic;
+            const vName = getVillageDisplayName(relic.village_id);
+            const pct = Math.round((i / count) * 100);
+
+            progressStatus.textContent = `Desequipando (${i + 1}/${count}): ${relic.name} [${vName}]`;
+            progressCount.textContent = `${i + 1} / ${count} (${pct}%)`;
+            progressBar.style.width = `${pct}%`;
+
+            addLog(`🛡️ Desequipando "${relic.name}" da ${vName}...`, 'info');
+
+            const res = await executeSingleUnequip(relic);
+
+            if (res.success) {
+                item.done = true;
+                successCount++;
+                appState.stats.unequippedSuccess++;
+                addLog(`✅ Relíquia "${relic.name}" desequipada com sucesso da ${vName}!`, 'ok');
+            } else {
+                errorCount++;
+                appState.stats.unequippedErrors++;
+                addLog(`❌ Erro ao desequipar relíquia "${relic.name}" da ${vName}: ${res.error}`, 'err');
+            }
+
+            // Anti-detecção com Jitter
+            const baseDelay = parseInt(userPrefs.delayMs, 10) || 500;
+            const jitter = Math.floor(Math.random() * 120) - 60;
+            const finalDelay = Math.max(250, baseDelay + jitter);
+            await delay(finalDelay);
+        }
+
+        progressBar.style.width = '100%';
+        progressStatus.textContent = `Desequipamento concluído!`;
+        progressCount.textContent = `${successCount} sucesso, ${errorCount} erros`;
+
+        addLog(`🏁 Operação concluída: ${successCount} desequipadas com sucesso, ${errorCount} falhas.`, successCount > 0 ? 'ok' : 'warn');
+
+        if (window.UI && typeof window.UI.SuccessMessage === 'function') {
+            window.UI.SuccessMessage(`🛡️ ${successCount} relíquias desequipadas com sucesso!`, 3000);
+        }
+
+        appState.isRunning = false;
+        startBtn.style.display = 'inline-flex';
+        stopBtn.style.display = 'none';
+
+        // Recarrega e sincroniza tudo
+        await loadRelicsData();
+    }
+
+    // ===========================================================================
     // COMUNICAÇÃO AJAX COM O SERVIDOR DO TRIBAL WARS
     // ===========================================================================
     async function setRelicMark(relicId, mark) {
@@ -1634,10 +2221,12 @@ ${fusionStyles}
                 appState.activeTab = tab;
 
                 document.getElementById('twTabPaneFusion').style.display = tab === 'fusion' ? 'flex' : 'none';
+                document.getElementById('twTabPaneUnequip').style.display = tab === 'unequip' ? 'flex' : 'none';
                 document.getElementById('twTabPaneInventory').style.display = tab === 'inventory' ? 'flex' : 'none';
                 document.getElementById('twTabPaneLog').style.display = tab === 'log' ? 'flex' : 'none';
 
                 if (tab === 'inventory') renderInventoryTab();
+                if (tab === 'unequip') renderUnequipTab();
             });
         });
 
@@ -1721,6 +2310,65 @@ ${fusionStyles}
             appState.plannedFusions.forEach(r => r.selected = false);
             renderFusionRecipes();
             updateStartButtonCount();
+        });
+
+        
+        // Eventos da Aba de Desequipar em Massa & Seletor de Manter
+        const unequipQ = document.getElementById('twUnequipFilterQuality');
+        const unequipS = document.getElementById('twUnequipFilterStatus');
+        const unequipSearch = document.getElementById('twUnequipSearch');
+
+        if (unequipQ) unequipQ.addEventListener('change', renderUnequipTab);
+        if (unequipS) unequipS.addEventListener('change', renderUnequipTab);
+        if (unequipSearch) unequipSearch.addEventListener('input', renderUnequipTab);
+
+        document.getElementById('twBtnUnequipSelectAll').addEventListener('click', () => {
+            appState.equippedList.forEach(item => item.selected = true);
+            renderUnequipTab();
+            updateUnequipButtonCount();
+            addLog('Todas as relíquias equipadas foram marcadas para desequipar.', 'info');
+        });
+
+        document.getElementById('twBtnUnequipDeselectAll').addEventListener('click', () => {
+            appState.equippedList.forEach(item => item.selected = false);
+            renderUnequipTab();
+            updateUnequipButtonCount();
+            addLog('Todas as relíquias equipadas foram protegidas para MANTER na aldeia.', 'ok');
+        });
+
+        document.getElementById('twBtnUnequipKeepFavs').addEventListener('click', () => {
+            let count = 0;
+            appState.equippedList.forEach(item => {
+                if (item.relic.mark === 'favorite') {
+                    item.selected = false;
+                    count++;
+                }
+            });
+            renderUnequipTab();
+            updateUnequipButtonCount();
+            addLog(`⭐ ${count} relíquia(s) favoritas foram protegidas para MANTER na aldeia.`, 'ok');
+        });
+
+        document.getElementById('twBtnUnequipKeepHigh').addEventListener('click', () => {
+            let count = 0;
+            appState.equippedList.forEach(item => {
+                if (item.relic.quality === 'superior' || item.relic.quality === 'renowned') {
+                    item.selected = false;
+                    count++;
+                }
+            });
+            renderUnequipTab();
+            updateUnequipButtonCount();
+            addLog(`👑 ${count} relíquia(s) de qualidade Superior/Reconhecida foram protegidas para MANTER na aldeia.`, 'ok');
+        });
+
+        document.getElementById('twBtnStartUnequip').addEventListener('click', () => {
+            runUnequipBatch();
+        });
+
+        document.getElementById('twBtnStopUnequip').addEventListener('click', () => {
+            appState.shouldCancel = true;
+            addLog('Interrupção solicitada no desequipamento. Parando após a requisição atual...', 'warn');
         });
 
         document.getElementById('twBtnClearLog').addEventListener('click', () => {
