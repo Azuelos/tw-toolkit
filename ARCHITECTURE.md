@@ -4,6 +4,7 @@
 Toolkit em JavaScript (Client-side / Userscript / Quickbar) para o jogo Tribal Wars.
 
 ## Estrutura do Projeto
+- `TribeSupportCounterPTBR.js`: Contador de Defesa & Apoios da Tribo (Aristocracia) — Inspirado no `SupportCounter.js` + Overwatch Aristocracia. Lê `ally&mode=members_defense` e `ally&mode=members_troops` (visão geral + individual) para exibir em widgets expansíveis nativos todas as tropas de defesa nas aldeias dos membros, tropas fora/apoiando outras aldeias, reforços a caminho, blindagens recebidas, ataques entrantes, filtro por jogador/aldeia/coord/K, alerta de membros sem partilha e exportação em Texto/BBCode.
 - `MassBuddyAcceptPTBR.js` / `massBuddyAccept.js`: Gerenciador de Amizades em Massa (Mass Buddy Approver & Cleaner) — OND BR143 com interface Dark/Glassmorphism, aprovação em lote de pedidos de amizade recebidos com checkboxes individuais de desmarcação, aba de exclusão em massa de amigos atuais (marcando todos por padrão e permitindo desmarcar quem deseja manter), envio em massa de convites para amigos sugeridos, cancelamento de convites enviados, jitter dinâmico anti-detecção e suporte a execução em segundo plano em qualquer tela do jogo.
 - `SiegePokerPTBR.js` / `siegePoker.js`: Póquer de Cerco AI — Assistente Tático & Otimizador de Mãos e Descarte (Siege Poker Optimizer) para o evento "Póquer de Cerco" do Tribal Wars BR143 com interface Dark/Glassmorphism, motor de cálculo exaustivo de 218 combinações de poker, seleção com 1 clique de melhor mão letal, estrategista de descarte ótimo com cálculo de outs e probabilidades (Flush Draw, Straight Draw, Trips, Pares), rastreador de baralho e modo semi-automático seguro com proteção estrita contra gasto de Pontos Premium.
 - `RelicFusionPTBR.js` / `relicFusion.js`: Fusão, Otimizador e Desequipador em Massa de Relíquias (Relic Fusion Optimizer & Mass Unequipper v1.1.0) — OND BR143 com interface neomórfica Dark/Glassmorphism, aba de desequipamento em lote com seletor interativo de relíquias para manter (marcando todas por padrão para desequipar e permitindo proteger quem deseja manter), mapeamento de nomes de aldeias, simulação de receitas prioritárias, fusão em cascata recursiva e jitter dinâmico anti-detecção.
@@ -16,6 +17,15 @@ Toolkit em JavaScript (Client-side / Userscript / Quickbar) para o jogo Tribal W
 - Repositório remoto: GitHub `Azuelos/tw-toolkit` servido via CDN jsDelivr.
 
 ## Formato de Execução via Barra Rápida (Quickbar)
+
+### Contador de Defesa & Apoios da Tribo (Aristocracia):
+```javascript
+javascript:$.getScript("https://cdn.jsdelivr.net/gh/Azuelos/tw-toolkit@main/TribeSupportCounterPTBR.js");void(0);
+```
+*Ou formato 100% à prova de CSP:*
+```javascript
+javascript:(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/Azuelos/tw-toolkit@main/TribeSupportCounterPTBR.js?_='+Date.now();document.head.appendChild(s);})();void(0);
+```
 
 ### Aprovador de Amizades em Massa (Mass Buddy Approver):
 ```javascript
